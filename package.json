@@ -1,0 +1,14 @@
+{
+  "name": "booster-club-news-server",
+  "version": "1.0.0",
+  "description": "Serveur de news pour Booster Club TCG",
+  "main": "news-server.js",
+  "scripts": {
+    "start": "node news-server.js"
+  },
+  "engines": {
+    "node": ">=16"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}
