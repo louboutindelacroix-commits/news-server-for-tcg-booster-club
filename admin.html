@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publier une news</title>
+<style>
+body{font-family:sans-serif;max-width:640px;margin:0 auto;padding:12px;background:#f2f2f2}
+h1,h2{margin:8px 0}
+label{display:block;margin-top:10px;font-weight:bold}
+input,textarea,select{width:100%;box-sizing:border-box;padding:8px;font-size:1rem}
+textarea{min-height:120px}
+button{padding:10px 14px;font-size:1rem;margin-top:10px;margin-right:6px;cursor:pointer}
+#msg{margin-top:10px;font-weight:bold}
+.news{background:#fff;border:1px solid #ccc;padding:8px;margin-top:8px}
+.news small{color:#666}
+</style>
+</head>
+<body>
+<h1>📰 Publier une news</h1>
+
+<label>Mot de passe (NEWS_TOKEN)</label>
+<input id="tok" type="password" placeholder="ton mot de passe (retenu après la 1re fois)">
+
+<h2>Nouvelle news</h2>
+<label>Titre</label>
+<input id="title">
+<label>Texte</label>
+<textarea id="text"></textarea>
+<label>Étiquette (facultatif)</label>
+<input id="tag" placeholder="NOUVEAUTÉ, ÉVÉNEMENT, MISE À JOUR…">
+<label>Image (adresse https://…, facultatif)</label>
+<input id="img">
+<label>Date (facultatif, sinon aujourd'hui)</label>
+<input id="date" type="date">
+
+<button id="pub">Publier</button>
+<button id="clr">Vider le formulaire</button>
+<div id="msg"></div>
+
+<h2>News publiées</h2>
+<button id="ref">Actualiser la liste</button>
+<div id="list"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const base=()=>location.origin;
+const hdr=()=>({'Content-Type':'application/json','Authorization':'Bearer '+$('tok').value.trim()});
+const say=(t,ok)=>{$('msg').textContent=t;$('msg').style.color=ok?'green':'crimson'};
+try{$('tok').value=localStorage.getItem('nw_tok')||''}catch(e){}
+const keep=()=>{try{localStorage.setItem('nw_tok',$('tok').value)}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+$('pub').onclick=async()=>{
+  keep();
+  const n={title:$('title').value.trim(),text:$('text').value.trim()};
+  if(!n.title&&!n.text){say('Écris au moins un titre ou un texte',false);return}
+  if($('tag').value.trim())n.tag=$('tag').value.trim();
+  if($('img').value.trim())n.img=$('img').value.trim();
+  if($('date').value)n.date=$('date').value;
+  say('Envoi… (le serveur peut mettre 30 s à se réveiller)',true);
+  try{
+    const r=await fetch(base()+'/news',{method:'POST',headers:hdr(),body:JSON.stringify(n)});
+    if(r.status===401){say('Mot de passe refusé',false);return}
+    if(!r.ok)throw new Error(r.status);
+    say('✅ News publiée !',true);clr();load();
+  }catch(e){say('Erreur : '+e.message,false)}
+};
+function clr(){['title','text','tag','img','date'].forEach(i=>$(i).value='')}
+$('clr').onclick=clr;
+
+async function load(){
+  try{
+    const r=await fetch(base()+'/news.json?t='+Date.now());
+    const d=await r.json();
+    $('list').innerHTML=(d.news||[]).map(n=>`<div class="news"><b>${esc(n.title||'')}</b> <small>${esc(n.date||'')} ${esc(n.tag||'')}</small><div>${esc((n.text||'').slice(0,120))}</div><button data-id="${esc(n.id)}">Supprimer</button></div>`).join('')||'<i>Aucune news</i>';
+  }catch(e){$('list').textContent='Impossible de charger la liste : '+e.message}
+}
+$('ref').onclick=()=>{keep();load()};
+$('list').onclick=async e=>{
+  const id=e.target.dataset&&e.target.dataset.id;if(!id)return;
+  if(!confirm('Supprimer cette news ?'))return;
+  keep();
+  try{
+    const r=await fetch(base()+'/news/'+encodeURIComponent(id),{method:'DELETE',headers:hdr()});
+    if(r.status===401){say('Mot de passe refusé',false);return}
+    say('News supprimée',true);load();
+  }catch(err){say('Erreur : '+err.message,false)}
+};
+load();
+</script>
+</body>
+</html>

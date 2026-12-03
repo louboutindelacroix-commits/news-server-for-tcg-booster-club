@@ -24,7 +24,10 @@ http.createServer((req, res) => {
   const url = req.url.split('?')[0];
   if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
   if (req.method === 'GET' && (url === '/news.json' || url === '/news')) return send(res, 200, { news });
-  if (req.method === 'GET' && url === '/') return send(res, 200, { ok: true });
+  if (req.method === 'GET' && (url === '/admin' || url === '/')) {
+    try { const h = fs.readFileSync(path.join(__dirname, 'admin.html')); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(h); }
+    catch (e) { return send(res, 200, { ok: true, admin: 'admin.html introuvable' }); }
+  }
   if (!authed(req)) return send(res, 401, { error: 'non autorisé' });
 
   if (req.method === 'POST' && url === '/news') {
